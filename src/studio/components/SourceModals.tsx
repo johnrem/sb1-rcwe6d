@@ -1,10 +1,42 @@
 import { useState } from 'react';
-import { ExternalLink, Loader2, Trash2, Youtube } from 'lucide-react';
+import { Captions, ExternalLink, Loader2, Trash2, Youtube } from 'lucide-react';
 import { Btn, Modal, inputCls, labelCls } from './ui';
 import { useObjectUrl } from '../util';
 import { uid } from '../db';
 import type { Source } from '../types';
-import { cleanTranscript, fetchYouTubeMeta, parseYouTubeId } from '../youtube';
+import { cleanTranscript, fetchTranscript, fetchYouTubeMeta, parseYouTubeId } from '../youtube';
+
+/** Fills a transcript box from the video's YouTube captions. */
+function FetchTranscriptButton({ videoId, onText }: { videoId: string; onText: (text: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  return (
+    <span className="flex flex-col items-end">
+      <Btn
+        size="sm"
+        variant="ghost"
+        className="whitespace-nowrap"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setNote('');
+          try {
+            const t = await fetchTranscript(videoId);
+            onText(t.text);
+            setNote(t.auto ? `Auto-generated captions (${t.language})` : `Captions (${t.language})`);
+          } catch (e) {
+            setNote(e instanceof Error ? e.message : String(e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Captions className="h-3.5 w-3.5" />} Fetch from YouTube
+      </Btn>
+      {note && <span className="max-w-xs text-right text-xs text-slate-500">{note}</span>}
+    </span>
+  );
+}
 
 export function YouTubeModal({ onClose, onAdd }: { onClose: () => void; onAdd: (s: Source[]) => void }) {
   const [url, setUrl] = useState('');
@@ -20,7 +52,11 @@ export function YouTubeModal({ onClose, onAdd }: { onClose: () => void; onAdd: (
     const now = Date.now();
     const added = await Promise.all(
       ids.map(async (id): Promise<Source> => {
-        const meta = await fetchYouTubeMeta(id);
+        const pasted = ids.length === 1 && transcript.trim() ? cleanTranscript(transcript) : '';
+        const [meta, fetched] = await Promise.all([
+          fetchYouTubeMeta(id),
+          pasted ? Promise.resolve('') : fetchTranscript(id).then((t) => t.text, () => ''),
+        ]);
         return {
           id: uid(),
           kind: 'youtube',
@@ -28,7 +64,7 @@ export function YouTubeModal({ onClose, onAdd }: { onClose: () => void; onAdd: (
           title: meta.title,
           url: `https://www.youtube.com/watch?v=${id}`,
           youtube: { videoId: id, author: meta.author, thumbnail: meta.thumbnail },
-          text: ids.length === 1 && transcript.trim() ? cleanTranscript(transcript) : '',
+          text: pasted || fetched,
           tags: ['youtube'],
           createdAt: now,
           updatedAt: now,
@@ -51,7 +87,7 @@ export function YouTubeModal({ onClose, onAdd }: { onClose: () => void; onAdd: (
             value={url}
             onChange={(e) => { setUrl(e.target.value); setError(''); }}
           />
-          {ids.length > 1 && <p className="mt-1 text-xs text-slate-500">{ids.length} videos found. Add transcripts afterwards by clicking each video in Sources.</p>}
+          {ids.length > 1 && <p className="mt-1 text-xs text-slate-500">{ids.length} videos found. Transcripts are fetched from YouTube's captions when you add them.</p>}
         </div>
         {videoId && (
           <div className="aspect-video overflow-hidden rounded-xl bg-slate-900">
@@ -59,18 +95,21 @@ export function YouTubeModal({ onClose, onAdd }: { onClose: () => void; onAdd: (
           </div>
         )}
         {ids.length <= 1 && <div>
-          <label className={labelCls}>Transcript (recommended)</label>
+          <div className="flex items-start justify-between gap-3">
+            <label className={labelCls}>Transcript (optional)</label>
+            {videoId && <FetchTranscriptButton videoId={videoId} onText={setTranscript} />}
+          </div>
           <textarea className={`${inputCls} h-32 font-mono text-xs`} placeholder="Paste the transcript here…" value={transcript} onChange={(e) => setTranscript(e.target.value)} />
           <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-            On YouTube, open the video's description, click <b>Show transcript</b>, select all the text and paste it here. Timestamps are cleaned out automatically.
-            You can also drop a <code>.srt</code>/<code>.vtt</code> caption file into the Sources panel. Without a transcript, Claude only sees the title and channel.
+            Leave this empty and the transcript is fetched from the video's captions when you add it. If that fails, open the video's description on YouTube,
+            click <b>Show transcript</b>, select all the text and paste it here, or drop a <code>.srt</code>/<code>.vtt</code> file into Sources. Without a transcript, Claude only sees the title and channel.
           </p>
         </div>}
         {error && <p className="text-sm text-rose-600">{error}</p>}
         <div className="flex justify-end gap-2">
           <Btn onClick={onClose}>Cancel</Btn>
           <Btn variant="primary" onClick={submit} disabled={!url || busy}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Youtube className="h-4 w-4" />} {ids.length > 1 ? `Add ${ids.length} videos` : 'Add video'}
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Youtube className="h-4 w-4" />} {busy ? 'Fetching transcripts…' : ids.length > 1 ? `Add ${ids.length} videos` : 'Add video'}
           </Btn>
         </div>
       </div>
@@ -152,7 +191,10 @@ export function SourcePreviewModal({ source, onClose, onSave, onDelete }: { sour
         )}
         {(source.kind === 'text' || source.kind === 'note' || source.kind === 'youtube') && (
           <div>
-            <label className={labelCls}>{source.kind === 'youtube' ? 'Transcript' : 'Content'}</label>
+            <div className="flex items-start justify-between gap-3">
+              <label className={labelCls}>{source.kind === 'youtube' ? 'Transcript' : 'Content'}</label>
+              {source.youtube && <FetchTranscriptButton videoId={source.youtube.videoId} onText={setText} />}
+            </div>
             <textarea
               className={`${inputCls} h-64 font-mono text-xs`}
               value={text}

@@ -44,12 +44,12 @@ export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
   return fallback;
 }
 
-const TS = /^(\d{1,2}:\d{2}(?::\d{2})?)$/;
-const TS_PREFIX = /^(\d{1,2}:\d{2}(?::\d{2})?)\s+(.+)$/;
+const TS = /^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?$/;
+const TS_PREFIX = /^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+(.+)$/;
 const SPOKEN_TS = /^\d+ (hours?|minutes?|seconds?)(, \d+ (minutes?|seconds?))*$/;
 
 /**
- * Cleans a transcript pasted from YouTube's "Show transcript" panel.
+ * Cleans a transcript pasted from YouTube's "Show transcript" panel. Already-cleaned text passes through unchanged.
  * Timestamps are kept as compact "[m:ss]" markers so shot lists can cite exact moments.
  */
 export function cleanTranscript(raw: string): string {
@@ -76,6 +76,27 @@ export function cleanTranscript(raw: string): string {
     }
   }
   return out.join('\n').trim();
+}
+
+export interface FetchedTranscript {
+  text: string;
+  language: string;
+  auto: boolean;
+}
+
+/** Timestamped transcript from the video's captions, via the site's /api/yt-transcript function. */
+export async function fetchTranscript(videoId: string): Promise<FetchedTranscript> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/yt-transcript?v=${encodeURIComponent(videoId)}`);
+  } catch {
+    throw new Error('Could not reach the transcript reader. It runs on the deployed site.');
+  }
+  const type = res.headers.get('content-type') ?? '';
+  if (!type.includes('json')) throw new Error('The transcript reader only runs on the deployed site. Locally, paste the transcript instead.');
+  const j = await res.json();
+  if (!res.ok) throw new Error(j.error ?? `Transcript reader failed (${res.status}).`);
+  return { text: j.text, language: j.language, auto: !!j.auto };
 }
 
 export interface ChannelVideo {

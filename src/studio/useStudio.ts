@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as db from './db';
 import { uid } from './db';
 import type { Idea, Piece, Project, Settings, Source, SyncedFolder, Version, VersionOrigin } from './types';
-import { fetchChannel } from './youtube';
+import { fetchChannel, fetchTranscript } from './youtube';
 import { ensurePermission, syncFolder } from './files';
 
 const SETTINGS_KEY = 'content-studio:settings';
@@ -303,6 +303,35 @@ export function useStudio() {
     return result;
   };
 
+  /**
+   * Fills in transcripts from YouTube captions for the given video sources, a couple at a time.
+   * Stops early after repeated failures, since that usually means YouTube is blocking the reader.
+   */
+  const fetchTranscripts = async (ids: string[], onProgress?: (done: number, total: number) => void) => {
+    const queue = sources.filter((s) => ids.includes(s.id) && s.youtube);
+    let done = 0;
+    let fetched = 0;
+    let failedInARow = 0;
+    let lastError = '';
+    const worker = async () => {
+      while (queue.length && failedInARow < 5) {
+        const src = queue.shift()!;
+        try {
+          const t = await fetchTranscript(src.youtube!.videoId);
+          await updateSource({ ...src, text: t.text });
+          fetched++;
+          failedInARow = 0;
+        } catch (e) {
+          lastError = e instanceof Error ? e.message : String(e);
+          failedInARow++;
+        }
+        onProgress?.(++done, ids.length);
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    return { fetched, failed: ids.length - fetched, lastError };
+  };
+
   /** Creates a piece from an Auto idea, with its videos attached as sources. */
   const pieceFromIdea = async (idea: Idea) => {
     if (!project) return;
@@ -416,6 +445,7 @@ export function useStudio() {
     removeFolder,
     runSync,
     syncChannel,
+    fetchTranscripts,
     pieceFromIdea,
     setPieces,
   };

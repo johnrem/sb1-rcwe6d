@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Eye, Loader2, RefreshCw, Sparkles, Wand2, X, Youtube, Zap } from 'lucide-react';
+import { ArrowRight, Captions, Check, Eye, Loader2, RefreshCw, Sparkles, Wand2, X, Youtube, Zap } from 'lucide-react';
 import type { Studio } from '../useStudio';
 import type { Idea, Source } from '../types';
 import { formatById } from '../formats';
@@ -39,6 +39,24 @@ export function AutoPanel({ studio, onOpenPiece }: { studio: Studio; onOpenPiece
   const byVideoId = useMemo(() => new Map(videos.map((v) => [v.youtube!.videoId, v])), [videos]);
   const topVideos = useMemo(() => [...videos].sort((a, b) => (b.youtube!.views ?? 0) - (a.youtube!.views ?? 0)).slice(0, 8), [videos]);
   const withTranscripts = videos.filter((v) => v.text?.trim()).length;
+  const missingTranscripts = videos.filter((v) => !v.text?.trim());
+  const [transcripts, setTranscripts] = useState<{ done: number; total: number } | null>(null);
+  const [transcriptNote, setTranscriptNote] = useState('');
+
+  const fetchMissing = async () => {
+    setTranscriptNote('');
+    setTranscripts({ done: 0, total: missingTranscripts.length });
+    const r = await studio.fetchTranscripts(
+      missingTranscripts.map((v) => v.id),
+      (done, total) => setTranscripts({ done, total }),
+    );
+    setTranscripts(null);
+    setTranscriptNote(
+      r.failed
+        ? `Fetched ${r.fetched} transcript${r.fetched === 1 ? '' : 's'}. ${r.failed} couldn't be fetched${r.lastError ? ` (${r.lastError})` : ''}. You can paste those by clicking the video in Sources.`
+        : `Fetched ${r.fetched} transcript${r.fetched === 1 ? '' : 's'}.`,
+    );
+  };
 
   const sync = async (input = channelInput) => {
     if (!input.trim()) return;
@@ -159,8 +177,15 @@ export function AutoPanel({ studio, onOpenPiece }: { studio: Studio; onOpenPiece
               {settings.youtubeApiKey
                 ? 'Using your YouTube API key: full upload history with views and durations.'
                 : 'Without a YouTube API key this reads your latest 15 uploads. Add a free key in Settings for your full history. Videos build up in your library with every sync.'}{' '}
-              Transcripts let Claude cite exact moments: click a video in Sources to paste one.
+              Transcripts let Claude cite exact moments.
             </p>
+            {missingTranscripts.length > 0 && (
+              <Btn size="sm" className="mt-2" onClick={fetchMissing} disabled={!!transcripts}>
+                {transcripts ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Captions className="h-3.5 w-3.5" />}
+                {transcripts ? `Fetching transcripts… ${transcripts.done}/${transcripts.total}` : `Fetch ${missingTranscripts.length} missing transcript${missingTranscripts.length === 1 ? '' : 's'}`}
+              </Btn>
+            )}
+            {transcriptNote && <p className="mt-2 text-xs text-slate-500">{transcriptNote}</p>}
 
             {topVideos.length > 0 && (
               <div className="mt-3">
