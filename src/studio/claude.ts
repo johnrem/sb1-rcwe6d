@@ -226,7 +226,8 @@ export interface IdeasRequest {
   count: number;
 }
 
-const IDEA_FORMATS = FORMATS.filter((f) => f.id !== 'custom');
+// Auto recommends edits of the channel's own videos, so story templates are left out.
+const IDEA_FORMATS = FORMATS.filter((f) => f.id !== 'custom' && !f.story);
 
 /** One prompt that works both via the API and pasted into Claude.ai. */
 export function buildIdeasPrompt({ project, videos, goal, count }: IdeasRequest) {

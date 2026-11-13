@@ -16,7 +16,7 @@ import {
   Check,
 } from 'lucide-react';
 import type { Studio } from '../useStudio';
-import { FORMATS, formatById } from '../formats';
+import { FORMAT_GROUPS, formatById } from '../formats';
 import { buildManualPrompt, describeError, generate } from '../claude';
 import { ManualRunModal } from './ManualRunModal';
 import { Btn, inputCls, labelCls } from './ui';
@@ -193,8 +193,12 @@ export function PieceEditor({
               <div className="lg:col-span-2">
                 <label className={labelCls}>Format</label>
                 <select className={inputCls} value={piece.format} onChange={(e) => set({ format: e.target.value })}>
-                  {FORMATS.map((f) => (
-                    <option key={f.id} value={f.id}>{f.label}</option>
+                  {FORMAT_GROUPS.map((g) => (
+                    <optgroup key={g.group} label={g.group}>
+                      {g.formats.map((f) => (
+                        <option key={f.id} value={f.id}>{f.label}</option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
                 {formatById(piece.format).guidance && <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{formatById(piece.format).guidance}</p>}
