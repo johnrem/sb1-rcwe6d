@@ -43,7 +43,7 @@ export function PickemModal({ studio, onClose }: { studio: Studio; onClose: () =
   const [busy, setBusy] = useState(false);
 
   const set = (patch: Partial<PickemInput>) => setF((x) => ({ ...x, ...patch }));
-  const input: PickemInput = { ...f, kit, season: kit === 'pilot' ? 'Season 1' : f.season };
+  const input: PickemInput = { ...f, kit, season: kit === 'pilot' ? 'Season 1' : f.season, ballotUrl: f.ballotUrl.trim() || `${window.location.origin}/ballot` };
   const preview = buildPickemPieces(input);
   const arc = SEASON_ARC[f.episode];
 
@@ -121,7 +121,15 @@ export function PickemModal({ studio, onClose }: { studio: Studio; onClose: () =
               {field('Prop of the Week', 'prop', 'e.g. A fight ends in under 60 seconds')}
               {field('Presenting partner', 'partner')}
             </div>
-            {field('Ballot link', 'ballotUrl', 'https://…')}
+            <div>
+              <label className={labelCls}>Ballot link</label>
+              <div className="flex gap-2">
+                <input className={inputCls} value={f.ballotUrl} placeholder={`${window.location.origin}/ballot`} onChange={(e) => set({ ballotUrl: e.target.value })} />
+                <a href="/ballot#admin" target="_blank" rel="noreferrer" className="flex-none self-center whitespace-nowrap text-xs font-medium text-indigo-600 hover:underline">
+                  Ballot producer ↗
+                </a>
+              </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className={labelCls}>Last week's receipts</label>
@@ -132,7 +140,7 @@ export function PickemModal({ studio, onClose }: { studio: Studio; onClose: () =
                   <Lock className="h-3 w-3" /> This episode's results
                 </label>
                 <textarea className={`${inputCls} h-24 text-xs`} value={f.results} onChange={(e) => set({ results: e.target.value })} placeholder="Winners, methods, pick splits, scores, boards. Fill in after lock." />
-                <p className="mt-1 text-[11px] text-slate-500">Goes only into the results piece, never into anything that posts before air.</p>
+                <p className="mt-1 text-[11px] text-slate-500">Goes only into the results piece. Paste it from “Copy for Content Studio” on the ballot producer page.</p>
               </div>
             </div>
           </>
