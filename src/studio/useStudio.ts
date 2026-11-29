@@ -176,6 +176,18 @@ export function useStudio() {
     return pc;
   };
 
+  /** Creates several pieces in the active project and opens the first. */
+  const addPieces = async (partials: Partial<Piece>[]) => {
+    if (!project || !partials.length) return [];
+    const base = Date.now();
+    // Stagger createdAt so the tabs keep the kit's order.
+    const created = partials.map((partial, i) => ({ ...newPiece(project.id, partial), createdAt: base + i, updatedAt: base + i }));
+    await db.putMany('pieces', created);
+    setPieces((ps) => [...ps, ...created]);
+    setActive((a) => ({ ...a, pieceId: created[0].id }));
+    return created;
+  };
+
   const duplicatePiece = async () => {
     if (!piece) return;
     const { title, format, brief, facts, tone, audience, length, sources: refs, body } = piece;
@@ -400,6 +412,7 @@ export function useStudio() {
     updateProject,
     deleteProject,
     addPiece,
+    addPieces,
     duplicatePiece,
     updatePiece,
     deletePiece,

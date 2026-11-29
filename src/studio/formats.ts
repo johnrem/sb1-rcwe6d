@@ -1,7 +1,11 @@
+import { PICKEM_FORMATS } from './pickem';
+
 export interface FormatPreset {
   id: string;
   label: string;
   guidance: string;
+  /** Shown as an option group in the format picker; grouped formats are left out of Auto ideas. */
+  group?: string;
 }
 
 export const FORMATS: FormatPreset[] = [
@@ -80,6 +84,7 @@ export const FORMATS: FormatPreset[] = [
     label: 'Press release',
     guidance: 'Standard press release structure: headline, dateline, lead paragraph, quotes, boilerplate, media contact placeholder.',
   },
+  ...PICKEM_FORMATS,
   { id: 'custom', label: 'Custom (describe in the brief)', guidance: '' },
 ];
 

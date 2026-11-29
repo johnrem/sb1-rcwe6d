@@ -193,8 +193,15 @@ export function PieceEditor({
               <div className="lg:col-span-2">
                 <label className={labelCls}>Format</label>
                 <select className={inputCls} value={piece.format} onChange={(e) => set({ format: e.target.value })}>
-                  {FORMATS.map((f) => (
+                  {FORMATS.filter((f) => !f.group).map((f) => (
                     <option key={f.id} value={f.id}>{f.label}</option>
+                  ))}
+                  {[...new Set(FORMATS.map((f) => f.group).filter((g): g is string => !!g))].map((g) => (
+                    <optgroup key={g} label={g}>
+                      {FORMATS.filter((f) => f.group === g).map((f) => (
+                        <option key={f.id} value={f.id}>{f.label}</option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
                 {formatById(piece.format).guidance && <p className="mt-1 text-[11px] leading-relaxed text-slate-500">{formatById(piece.format).guidance}</p>}
