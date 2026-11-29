@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BookOpen, ChevronDown, Download, FolderKanban, History, Layers, Loader2, PenLine, Plus, Settings as SettingsIcon, Trash2, Upload, Zap } from 'lucide-react';
+import { BookOpen, ChevronDown, Download, FolderKanban, History, Layers, Loader2, PenLine, Plus, Settings as SettingsIcon, Trash2, Trophy, Upload, Zap } from 'lucide-react';
 import { useStudio } from './useStudio';
 import * as db from './db';
 import type { Piece, Project, Source, Version } from './types';
@@ -8,6 +8,7 @@ import { PieceEditor } from './components/PieceEditor';
 import { VersionPanel } from './components/VersionPanel';
 import { AutoPanel } from './components/AutoPanel';
 import { GuidelinesModal, SettingsModal } from './components/StudioModals';
+import { PickemModal } from './components/PickemModal';
 import { download } from './util';
 
 interface Backup {
@@ -21,7 +22,7 @@ interface Backup {
 
 export function StudioApp() {
   const studio = useStudio();
-  const [modal, setModal] = useState<'settings' | 'guidelines' | null>(null);
+  const [modal, setModal] = useState<'settings' | 'guidelines' | 'pickem' | null>(null);
   const [projectMenu, setProjectMenu] = useState(false);
   const [mobilePane, setMobilePane] = useState<'sources' | 'editor' | 'history'>('editor');
   const [mode, setMode] = useState<'editor' | 'auto'>('editor');
@@ -144,6 +145,16 @@ export function StudioApp() {
         </div>
 
         <div className="ml-auto flex items-center gap-1">
+          <button
+            onClick={() => {
+              setModal('pickem');
+              setMode('editor');
+            }}
+            title="Create a Pro League Pick'em kit: the week's videos and posts as pieces"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
+          >
+            <Trophy className="h-4 w-4 text-amber-500" /> <span className="hidden sm:inline">Pick'em</span>
+          </button>
           <button onClick={() => setModal('guidelines')} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
             <BookOpen className="h-4 w-4" /> <span className="hidden sm:inline">Guidelines</span>
             {project.guidelines.trim() && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
@@ -206,6 +217,7 @@ export function StudioApp() {
       </div>
 
       {modal === 'settings' && <SettingsModal settings={studio.settings} onSave={studio.setSettings} onClose={() => setModal(null)} />}
+      {modal === 'pickem' && <PickemModal studio={studio} onClose={() => setModal(null)} />}
       {modal === 'guidelines' && <GuidelinesModal project={project} onSave={studio.updateProject} onClose={() => setModal(null)} />}
     </div>
   );

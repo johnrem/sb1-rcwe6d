@@ -226,7 +226,7 @@ export interface IdeasRequest {
   count: number;
 }
 
-const IDEA_FORMATS = FORMATS.filter((f) => f.id !== 'custom');
+const IDEA_FORMATS = FORMATS.filter((f) => f.id !== 'custom' && !f.group);
 
 /** One prompt that works both via the API and pasted into Claude.ai. */
 export function buildIdeasPrompt({ project, videos, goal, count }: IdeasRequest) {
