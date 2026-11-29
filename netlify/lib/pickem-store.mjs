@@ -74,6 +74,7 @@ export async function listValues(prefix) {
 
 export const keys = {
   config: 'config',
+  secret: 'secret/session',
   episode: (id) => `episode/${id}`,
   episodes: 'episode/',
   ballot: (ep, user) => `ballot/${ep}/${user}`,

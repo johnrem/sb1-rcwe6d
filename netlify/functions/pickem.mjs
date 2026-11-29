@@ -1,10 +1,11 @@
 // Pro League Pick'em API: ballots, sign-in, scoring and leaderboards.
 //
 // Environment (Netlify → Site configuration → Environment variables):
-//   PICKEM_SESSION_SECRET  required: long random string that signs fan sessions
 //   PICKEM_ADMIN_KEY       required for the producer page (/ballot#admin)
-//   GOOGLE_CLIENT_ID       OAuth web client ID for one-tap Google/YouTube sign-in
-//   PICKEM_TEST_SIGNIN     "1" allows name-only test sign-in (pilots only; turn off at launch)
+//   GOOGLE_CLIENT_ID       OAuth web client ID for one-tap Google/YouTube sign-in. Until it is set,
+//                          name-only test sign-in is on for pilots; setting it switches test sign-in off.
+//   PICKEM_TEST_SIGNIN     optional override: "1" forces test sign-in on, "0" forces it off
+//   PICKEM_SESSION_SECRET  optional: signs fan sessions. If unset, one is generated and kept in Blobs.
 //   PICKEM_LOCAL_STORE     local dev only: folder used instead of Netlify Blobs
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { keys, listValues, store, getMany } from '../lib/pickem-store.mjs';
@@ -18,14 +19,32 @@ const fail = (status, error) => json({ error }, status);
 
 // ---------- sessions ----------
 const b64 = (s) => Buffer.from(s).toString('base64url');
-const sign = (data) => createHmac('sha256', env('PICKEM_SESSION_SECRET')).update(data).digest('base64url');
+// The signing secret comes from PICKEM_SESSION_SECRET, or is generated once and kept in Blobs.
+let secret = '';
+async function loadSecret() {
+  if (secret) return;
+  if (env('PICKEM_SESSION_SECRET')) {
+    secret = env('PICKEM_SESSION_SECRET');
+    return;
+  }
+  const stored = await store().get(keys.secret);
+  if (stored?.value) {
+    secret = stored.value;
+    return;
+  }
+  await store().setJSON(keys.secret, { value: randomBytes(32).toString('base64url'), createdAt: new Date().toISOString() });
+  // Read back so two first-ever requests racing each other settle on the same value.
+  secret = (await store().get(keys.secret)).value;
+}
+const testSignIn = () => (env('PICKEM_TEST_SIGNIN') ? env('PICKEM_TEST_SIGNIN') === '1' : !env('GOOGLE_CLIENT_ID'));
+const sign = (data) => createHmac('sha256', secret).update(data).digest('base64url');
 function issueToken(userId) {
   const body = b64(JSON.stringify({ sub: userId, exp: Date.now() + 1000 * 60 * 60 * 24 * 60 }));
   return `${body}.${sign(body)}`;
 }
 function readToken(req) {
   const raw = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!raw || !env('PICKEM_SESSION_SECRET')) return null;
+  if (!raw || !secret) return null;
   const [body, sig] = raw.split('.');
   if (!body || !sig) return null;
   const expected = Buffer.from(sign(body));
@@ -123,12 +142,11 @@ async function route(req, path) {
   const s = store();
 
   if (m === 'GET' && path === 'config') {
-    return json({ googleClientId: env('GOOGLE_CLIENT_ID') || null, testSignIn: env('PICKEM_TEST_SIGNIN') === '1', ready: !!env('PICKEM_SESSION_SECRET') });
+    return json({ googleClientId: env('GOOGLE_CLIENT_ID') || null, testSignIn: testSignIn(), ready: true });
   }
 
   // Sign-in
   if (m === 'POST' && (path === 'auth/google' || path === 'auth/test')) {
-    if (!env('PICKEM_SESSION_SECRET')) return fail(503, 'The ballot is not set up yet (missing PICKEM_SESSION_SECRET).');
     const body = await readJSON(req);
     let id;
     let profile;
@@ -141,7 +159,7 @@ async function route(req, path) {
       id = `g-${info.sub}`;
       profile = { email: info.email, name: defaultName(info.given_name, info.family_name) };
     } else {
-      if (env('PICKEM_TEST_SIGNIN') !== '1') return fail(403, 'Test sign-in is off.');
+      if (!testSignIn()) return fail(403, 'Test sign-in is off.');
       const name = cleanName(body.name);
       if (name.length < 2) return fail(400, 'Enter a name of at least 2 characters.');
       id = `t-${randomBytes(9).toString('base64url')}`;
@@ -336,6 +354,7 @@ async function route(req, path) {
 export default async (req) => {
   const path = new URL(req.url).pathname.replace(/^\/api\/pickem\/?/, '').replace(/\/$/, '');
   try {
+    await loadSecret();
     return await route(req, path);
   } catch (err) {
     console.error(err);

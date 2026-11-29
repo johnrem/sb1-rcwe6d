@@ -4,9 +4,7 @@
 import { createServer } from 'node:http';
 
 process.env.PICKEM_LOCAL_STORE ??= '.pickem-data';
-process.env.PICKEM_SESSION_SECRET ??= 'local-dev-secret';
 process.env.PICKEM_ADMIN_KEY ??= 'dev';
-process.env.PICKEM_TEST_SIGNIN ??= '1';
 
 const routes = [
   ['/api/pickem', (await import('../netlify/functions/pickem.mjs')).default],
