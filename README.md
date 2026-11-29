@@ -31,15 +31,15 @@ The fan ballot lives at `/ballot` (mobile-first) and the producer page at `/ball
 - **Scoring** follows the playbook and is unit-tested (`npm test`): winner 10, method +5 (with the right winner), Lock doubles that winner, upset +10, prop +5, perfect card +15, +2 for each pick in a run of 3+ correct. Finale and rivalry-week multipliers are per-episode switches. Weekly ties go to the earliest final lock.
 - **Privacy**: public boards show leaderboard names only (fans choose their own), never emails or account ids. Results are hidden from fans until the episode is scored; pick splits appear only after lock.
 
-**Netlify setup** (Site configuration → Environment variables), then redeploy:
+**Netlify setup**: add one environment variable (Project configuration → Environment variables → Add a variable), then redeploy:
 
 | Variable | What it's for |
 | --- | --- |
-| `PICKEM_SESSION_SECRET` | Required. A long random string that signs fan sessions. |
-| `PICKEM_ADMIN_KEY` | Required for the producer page. Share only with the producer. |
-| `GOOGLE_CLIENT_ID` | One-tap sign-in. Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application), with your site's address under *Authorized JavaScript origins*. |
-| `PICKEM_TEST_SIGNIN` | Set to `1` for a pilot to allow name-only test sign-in. Remove before launch. |
+| `PICKEM_ADMIN_KEY` | Required. The producer page password. Share only with the producer. |
+| `GOOGLE_CLIENT_ID` | Add before launch for one-tap sign-in. Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application), with your site's address under *Authorized JavaScript origins*. Until it's set, name-only test sign-in is on for pilots; setting it turns test sign-in off. |
+| `PICKEM_TEST_SIGNIN` | Optional override: `1` keeps test sign-in on, `0` forces it off. |
+| `PICKEM_SESSION_SECRET` | Optional. Signs fan sessions; if unset, one is generated on first use and kept in Netlify Blobs. |
 
-**Local development**: run `npm run dev:api` (serves the functions on port 8788 with data in `.pickem-data/`, producer key `dev`, test sign-in on) and `npm run dev` in another terminal.
+**Local development**: run `npm run dev:api` (serves the functions on port 8788 with data in `.pickem-data/` and producer key `dev`; test sign-in is on because no Google client ID is set) and `npm run dev` in another terminal.
 
 **Scale note**: counting and scoring read every ballot in one function call, which is comfortable into the low thousands of ballots per episode. Before opening it to the full audience, move ballots to a database or batch the scoring.
